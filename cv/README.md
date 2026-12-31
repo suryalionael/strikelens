@@ -354,9 +354,13 @@ It writes `data/labels/windows/<name>/` (gitignored):
   `rejected`, `background`), `label` (the weapon, the reject reason such as
   `feint`, or `none`), `fighter`, `tag_id`, `center_ms`, and `samples`: 16 lists of 33 `[x, y, z, visibility]` keypoints
   relative to the fighter's box (centre 0, height 1), or null when missing.
+  `opponent` has one entry per sample: the opponent's `box` (centre x, centre y, width,
+  height), head, shoulder, and hip `keypoints`, and `reach`, the shortest distance from
+  the fighter's elbows, wrists, knees, and ankles to the opponent's head or torso. All in
+  the same coordinates as `samples`, and null when the opponent is not seen.
   Suggestions rejected as `duplicate` are left out: each is a real strike with its own
   window.
-- `manifest.json`: the keypoint format and landmark names, the settings, which
+- `manifest.json`: the window version (do not mix versions), the keypoint format and landmark names, the settings, which
   split each fight is in, and the counts per split and label.
 
 Whole fights go to training or validation, never both. Fights with different
@@ -406,6 +410,31 @@ rear, or kick), the outcome (landed by contact or a head snap, else missed; neve
 blocked), and the target. Settings are in `configs/geometry.toml`. Every candidate,
 with the gate that rejected it, is written to
 `data/processed/<fight>/strike-candidates.json`, to see why a strike was missed.
+
+## Evaluation
+
+`evaluate` scores the suggestions against the analyst's confirmed tags.
+
+```bash
+curl -s http://localhost:8000/fights/<fight-id>/tags > data/processed/<fight>/tags.json
+uv run strikelens-cv suggest-strikes --fight "Byon 40 main event"   # no --post, see below
+uv run strikelens-cv evaluate --fight "Byon 40 main event" --round 1
+```
+
+It prints a table and writes `data/processed/<fight>/strike-evaluation.json`: precision,
+recall, and F1 overall, per fighter, and per weapon, the timing error, how many
+suggestions were confirmed or rejected (and why), and how many strikes were added by
+hand. `--suggestions` scores another file, to compare two models on one fight.
+
+A suggestion matches a tag of the same fighter at most `--tolerance-ms` (700) away, one
+to one. The rule, and how to get a fair score, are in
+[docs/evaluation.md](../docs/evaluation.md). In short:
+
+- Score only rounds that are **completely** tagged. In a half-tagged round a correct
+  suggestion with no tag yet counts as wrong. The command warns when suggestions are
+  still pending.
+- Make the suggestions without `--post`. With it, moments that already have a tag are
+  skipped, so the model would look worse than it is.
 
 ## Overlay
 

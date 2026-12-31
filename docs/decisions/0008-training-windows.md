@@ -38,6 +38,30 @@ default), with missing frames stored as missing.
   seed so a rerun gives the same set.
 - Split by whole fight, by a stable hash of the fight name: 20% for validation.
 
+## Update: the opponent (#75)
+
+A window held only the striker, so nothing in it said whether a glove or shin reached
+anyone. That is the main difference between a strike and a feint, and between landed and
+missed. Each sample now also has the opponent, in the striker's coordinates:
+
+- the box: centre, width, and height;
+- the nose, ears, shoulders, and hips;
+- `reach`: the shortest distance from the striker's elbows, wrists, knees, and ankles to
+  the opponent's head or torso, 0 when a joint is over the torso.
+
+Both fighters come from the same video frame, because the camera moves between frames. A
+missing opponent is null, never zeros, and does not count toward the 25% limit: that
+limit is about the striker. A model has to handle those nulls. `reach` is measured in the
+image, so a limb passing in front of the opponent also looks close. It is a hint, not
+proof of contact.
+
+On its own it does not tell a strike from anything else. In the first windows from Madness
+5 (13 strikes, 36 rejected suggestions, 25 background), the median closest reach was 0.12,
+0.11, and 0.13 box heights: the fighters are close together most of the time. A model has
+to combine it with the movement.
+
+The manifest has `window_version: 2`. Sets without it are version 1 and must be cut again.
+
 ## Consequences
 
 - These are reasoned starting values, not measured ones. #24 should compare at

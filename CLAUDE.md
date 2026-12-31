@@ -113,6 +113,7 @@ Details: `docs/working-with-claude-code.md`.
 - Guide for analysts: `docs/user-guide.md`
 - Strike taxonomy and hotkeys: `docs/tag-schema.md`
 - Stat formulas and open questions: `docs/stat-definitions.md`
+- How suggestions are scored: `docs/evaluation.md`
 - What may and may not touch git: `docs/data-policy.md`
 - Phases, gates, dates: `docs/roadmap.md`
 - Local setup: `docs/dev-setup.md`
