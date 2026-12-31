@@ -354,9 +354,13 @@ It writes `data/labels/windows/<name>/` (gitignored):
   `rejected`, `background`), `label` (the weapon, the reject reason such as
   `feint`, or `none`), `fighter`, `tag_id`, `center_ms`, and `samples`: 16 lists of 33 `[x, y, z, visibility]` keypoints
   relative to the fighter's box (centre 0, height 1), or null when missing.
+  `opponent` has one entry per sample: the opponent's `box` (centre x, centre y, width,
+  height), head, shoulder, and hip `keypoints`, and `reach`, the shortest distance from
+  the fighter's elbows, wrists, knees, and ankles to the opponent's head or torso. All in
+  the same coordinates as `samples`, and null when the opponent is not seen.
   Suggestions rejected as `duplicate` are left out: each is a real strike with its own
   window.
-- `manifest.json`: the keypoint format and landmark names, the settings, which
+- `manifest.json`: the window version (do not mix versions), the keypoint format and landmark names, the settings, which
   split each fight is in, and the counts per split and label.
 
 Whole fights go to training or validation, never both. Fights with different

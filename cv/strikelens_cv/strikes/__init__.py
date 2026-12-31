@@ -5,7 +5,8 @@ with the weapon) and around times with no strike (pure). run.py reads each
 fight's keypoints and tags.json and writes, under data/labels/windows/<name>/
 (gitignored):
 
-- windows.jsonl   one window per line: fight, split, kind, label, fighter, samples
+- windows.jsonl   one window per line: fight, split, kind, label, fighter,
+                  samples, opponent
 - manifest.json   keypoint format, landmarks, settings, fight splits, and counts
 """
 
