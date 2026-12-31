@@ -48,6 +48,18 @@ describe('revertPatch', () => {
       timestamp_ms: 300_000,
       round: 2,
       status: 'confirmed',
+      reject_reason: null,
     })
+  })
+
+  it('sends null for fields that were empty, so undo clears them', () => {
+    const before = makeTag({ source: 'cv', status: 'pending', weapon: null, outcome: null })
+    // undefined would be dropped from the JSON, and the server would keep the new value.
+    expect(revertPatch(before)).toMatchObject({ weapon: null, outcome: null })
+  })
+
+  it('restores the reason a suggestion was rejected for', () => {
+    const before = makeTag({ source: 'cv', status: 'rejected', reject_reason: 'feint' })
+    expect(revertPatch(before)).toMatchObject({ status: 'rejected', reject_reason: 'feint' })
   })
 })

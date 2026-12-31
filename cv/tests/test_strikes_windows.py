@@ -104,6 +104,20 @@ def test_positive_rejected_and_background_windows() -> None:
         assert w["label"] == "none" and w["tag_id"] is None
 
 
+def test_reject_reasons_become_labels_and_duplicates_are_left_out() -> None:
+    reasons = {"a": "feint", "b": "wrong_fighter", "c": "duplicate", "d": None}
+    tags = [
+        {**tag(id_, 3000 * i, status="rejected", weapon=None), "reject_reason": reason}
+        for i, (id_, reason) in enumerate(reasons.items(), start=1)
+    ]
+    windows = fight_windows("f", "train", {"red": frames()}, tags, CONFIG)
+    assert [(w["tag_id"], w["label"]) for w in windows] == [
+        ("a", "feint"),
+        ("b", "wrong_fighter"),
+        ("d", "none"),
+    ]
+
+
 def test_windows_with_too_many_missing_samples_are_dropped() -> None:
     tags = [tag("a", 5000)]
     windows = fight_windows(

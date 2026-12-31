@@ -41,6 +41,13 @@ def _with(base: dict[str, Any], **changes: Any) -> dict[str, Any]:
 
 CONFIRMED_WITHOUT_TARGET: dict[str, Any] = _with(HUMAN_TAG, target=None)
 
+REJECTED_WITH_REASON: dict[str, Any] = _with(
+    CV_SUGGESTION, status="rejected", reject_reason="feint"
+)
+REJECTED_WITHOUT_REASON: dict[str, Any] = _with(
+    CV_SUGGESTION, status="rejected", reject_reason=None
+)
+
 INVALID_TAGS: dict[str, dict[str, Any]] = {
     "bad-fighter": _with(HUMAN_TAG, fighter="green"),
     "bad-weapon": _with(HUMAN_TAG, weapon="spinning_backfist"),
@@ -55,6 +62,12 @@ INVALID_TAGS: dict[str, dict[str, Any]] = {
     "confirmed-without-outcome": _with(HUMAN_TAG, outcome=None),
     "confirmed-without-weapon": _with(HUMAN_TAG, weapon=None),
     "blank-created-by": _with(HUMAN_TAG, created_by=""),
+    "bad-reject-reason": _with(CV_SUGGESTION, status="rejected", reject_reason="boring"),
+    "pending-with-reject-reason": _with(CV_SUGGESTION, reject_reason="feint"),
+    "confirmed-with-reject-reason": _with(
+        CV_SUGGESTION, status="confirmed", outcome="landed", reject_reason="feint"
+    ),
+    "human-with-reject-reason": _with(HUMAN_TAG, status="rejected", reject_reason="feint"),
     "rejected-cv-with-confidence-below-zero": _with(
         CV_SUGGESTION, status="rejected", confidence=-0.1
     ),

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
-import type { Corner, Fight, Tag } from '../api/types'
+import type { Corner, Fight, RejectReason, Tag } from '../api/types'
 import type { RoundDraft } from '../fight/rounds'
 import { SEGMENT_LABEL, segmentAt, type SegmentDraft } from '../fight/segments'
 import { usePlayer } from '../player/PlayerContext'
@@ -15,6 +15,7 @@ import {
   LEAD_MS,
   pendingSuggestions,
   planConfirm,
+  REJECT_REASONS,
   reviewKeyAction,
   reviewProgress,
   roundAt,
@@ -299,20 +300,27 @@ export function TagPanel({ fight, rounds, segments = NO_SEGMENTS, onTagsChanged 
     else setMessage({ kind: 'info', text: 'No suggestions left to review.' })
   }
 
-  const decide = (tag: Tag, verdict: 'confirm' | 'reject') => {
+  const decide = (
+    tag: Tag,
+    verdict: 'confirm' | 'reject',
+    rejectReason: RejectReason | null = null,
+  ) => {
     if (fightId === null) return
     const plan = verdict === 'confirm' ? planConfirm(tag, edits) : null
     if (plan && !plan.ok) {
       setMessage({ kind: 'error', text: plan.error })
       return
     }
-    const patch = plan ? plan.patch : { status: 'rejected' as const }
+    const patch = plan
+      ? plan.patch
+      : { status: 'rejected' as const, ...(rejectReason && { reject_reason: rejectReason }) }
     run(async () => {
       const saved = await api.updateTag(fightId, tag.id, patch)
       return () => {
         setTags((list) => upsert(list, saved))
         remember({ kind: 'edit', before: tag, after: saved })
-        const what = verdict === 'confirm' ? 'Confirmed' : 'Rejected'
+        const why = REJECT_REASONS.find((r) => r.reason === rejectReason)?.label.toLowerCase()
+        const what = verdict === 'confirm' ? 'Confirmed' : why ? `Rejected (${why})` : 'Rejected'
         setMessage({ kind: 'info', text: `${what} ${describeAt(withEdits(tag, edits))}.` })
         goTo(1, tag.timestamp_ms, tag.id)
       }
@@ -323,7 +331,8 @@ export function TagPanel({ fight, rounds, segments = NO_SEGMENTS, onTagsChanged 
     if (key === 'next' || key === 'previous') {
       goTo(key === 'next' ? 1 : -1, current?.timestamp_ms)
     } else if (current) {
-      decide(current, key === 'confirm' ? 'confirm' : 'reject')
+      if (key === 'confirm') decide(current, 'confirm')
+      else decide(current, 'reject', key === 'reject' ? null : key)
     } else if (key === 'confirm') {
       // No suggestion is selected: Enter saves a strike the analyst is tagging by hand.
       handle({ field: 'save' })
@@ -436,7 +445,7 @@ export function TagPanel({ fight, rounds, segments = NO_SEGMENTS, onTagsChanged 
           onMinConfidence={setMinConfidence}
           onStep={(direction) => goTo(direction, current?.timestamp_ms)}
           onConfirm={() => review('confirm')}
-          onReject={() => review('reject')}
+          onReject={(why) => review(why ?? 'reject')}
         />
       )}
 

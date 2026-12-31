@@ -10,7 +10,14 @@ from jsonschema import Draft202012Validator, FormatChecker
 from pydantic import BaseModel, ValidationError
 
 from app.models.schemas import Fight, Fighter, Tag
-from tests.tag_cases import CONFIRMED_WITHOUT_TARGET, CV_SUGGESTION, HUMAN_TAG, INVALID_TAGS
+from tests.tag_cases import (
+    CONFIRMED_WITHOUT_TARGET,
+    CV_SUGGESTION,
+    HUMAN_TAG,
+    INVALID_TAGS,
+    REJECTED_WITH_REASON,
+    REJECTED_WITHOUT_REASON,
+)
 
 SCHEMA_DIR = Path(__file__).resolve().parents[3] / "shared" / "schema"
 
@@ -34,6 +41,8 @@ TAG_CASES = {
     "human": HUMAN_TAG,
     "cv-pending": CV_SUGGESTION,
     "confirmed-without-target": CONFIRMED_WITHOUT_TARGET,
+    "rejected-with-reason": REJECTED_WITH_REASON,
+    "rejected-without-reason": REJECTED_WITHOUT_REASON,
     **INVALID_TAGS,
 }
 for _field in TAG_VALIDATOR.schema["required"]:

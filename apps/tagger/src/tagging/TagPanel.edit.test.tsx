@@ -202,6 +202,7 @@ describe('undo', () => {
         timestamp_ms: 61_250,
         round: 1,
         status: 'confirmed',
+        reject_reason: null,
       },
     ])
   })

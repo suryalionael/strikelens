@@ -1,8 +1,10 @@
 import type { Tag } from '../api/types'
+import { DEFAULT_HOTKEYS } from './hotkeys'
 import {
   editSuggestion,
   pendingSuggestions,
   planConfirm,
+  REJECT_REASONS,
   reviewKeyAction,
   reviewProgress,
   roundAt,
@@ -166,5 +168,20 @@ describe('reviewing one round', () => {
     expect(roundAt(rounds, 185_000)).toBe(1) // the break after round 1
     expect(roundAt(rounds, 0)).toBe(1) // before the first round
     expect(roundAt([], 5000)).toBeNull()
+  })
+})
+
+describe('reject reasons', () => {
+  it('has one key per reason, upper or lower case', () => {
+    expect(press('f')).toBe('feint')
+    expect(press('s')).toBe('no_strike')
+    expect(press('o')).toBe('wrong_fighter')
+    expect(press('D')).toBe('duplicate')
+    expect(press('x')).toBe('reject')
+    expect(press('f', { ctrlKey: true })).toBeNull()
+  })
+
+  it('never takes a tagging key', () => {
+    for (const { key } of REJECT_REASONS) expect(DEFAULT_HOTKEYS).not.toHaveProperty(key)
   })
 })

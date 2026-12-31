@@ -15,6 +15,21 @@ export interface TagEdit {
 /** What is sent to PATCH /fights/{id}/tags/{tag_id}. */
 export type TagPatch = TagEdit & { round?: number }
 
+/** Every field the API lets a PATCH change. Null clears a field; undefined leaves it. */
+export type TagUpdate = Partial<
+  Pick<
+    Tag,
+    | 'fighter'
+    | 'weapon'
+    | 'outcome'
+    | 'target'
+    | 'timestamp_ms'
+    | 'round'
+    | 'status'
+    | 'reject_reason'
+  >
+>
+
 export type PlanResult = { ok: true; patch: TagPatch } | { ok: false; error: string }
 
 /**
@@ -37,15 +52,19 @@ export function planEdit(tag: Tag, edit: TagEdit, rounds: readonly RoundDraft[])
   return { ok: true, patch: { ...edit, round } }
 }
 
-/** A patch that puts every editable field back to how it was in `before`. */
-export function revertPatch(before: Tag): TagPatch & Pick<Tag, 'status'> {
+/**
+ * A patch that puts every editable field back to how it was in `before`. Empty fields
+ * are sent as null: undefined would be dropped from the JSON and change nothing.
+ */
+export function revertPatch(before: Tag): TagUpdate {
   return {
     fighter: before.fighter,
-    weapon: before.weapon ?? undefined,
-    outcome: before.outcome ?? undefined,
-    target: before.target ?? undefined,
+    weapon: before.weapon,
+    outcome: before.outcome,
+    target: before.target,
     timestamp_ms: before.timestamp_ms,
     round: before.round,
     status: before.status,
+    reject_reason: before.reject_reason ?? null,
   }
 }

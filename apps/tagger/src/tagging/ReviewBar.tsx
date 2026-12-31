@@ -1,5 +1,6 @@
-import type { Corner, Tag } from '../api/types'
+import type { Corner, RejectReason, Tag } from '../api/types'
 import { formatTime } from '../player/time'
+import { REJECT_REASONS } from './review'
 
 interface Props {
   reviewing: boolean
@@ -18,7 +19,8 @@ interface Props {
   onMinConfidence: (value: number) => void
   onStep: (direction: 1 | -1) => void
   onConfirm: () => void
-  onReject: () => void
+  /** Null rejects without a reason. */
+  onReject: (reason: RejectReason | null) => void
 }
 
 const CORNER_TEXT: Record<Corner, string> = { red: 'text-red-400', blue: 'text-blue-400' }
@@ -122,22 +124,42 @@ export function ReviewBar({
                   </span>
                 )}
               </p>
-              <button
-                type="button"
-                className={`${button} ml-auto border-emerald-700 text-emerald-200`}
-                disabled={busy}
-                onClick={onConfirm}
+              <div className="ml-auto flex gap-2">
+                <button
+                  type="button"
+                  className={`${button} border-emerald-700 text-emerald-200`}
+                  disabled={busy}
+                  onClick={onConfirm}
+                >
+                  Confirm (Enter)
+                </button>
+                <button
+                  type="button"
+                  className={`${button} border-red-800 text-red-300`}
+                  disabled={busy}
+                  onClick={() => onReject(null)}
+                >
+                  Reject (X)
+                </button>
+              </div>
+              <div
+                role="group"
+                aria-label="Reject with a reason"
+                className="flex w-full flex-wrap items-center justify-end gap-1"
               >
-                Confirm (Enter)
-              </button>
-              <button
-                type="button"
-                className={`${button} border-red-800 text-red-300`}
-                disabled={busy}
-                onClick={onReject}
-              >
-                Reject (X)
-              </button>
+                <span className="mr-1 text-xs text-neutral-400">Or reject as</span>
+                {REJECT_REASONS.map(({ reason, key, label }) => (
+                  <button
+                    key={reason}
+                    type="button"
+                    className={button}
+                    disabled={busy}
+                    onClick={() => onReject(reason)}
+                  >
+                    {label} ({key.toUpperCase()})
+                  </button>
+                ))}
+              </div>
             </>
           ) : (
             <p className="text-xs text-neutral-400">

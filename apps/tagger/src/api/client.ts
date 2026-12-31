@@ -1,4 +1,4 @@
-import type { TagPatch } from '../tagging/edits'
+import type { TagUpdate } from '../tagging/edits'
 import type { Fight, FightInput, Fighter, FightStats, Tag, TagInput } from './types'
 
 export const API_URL: string = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
@@ -60,7 +60,7 @@ export const api = {
   listTags: (fightId: string) => request<Tag[]>(`/fights/${fightId}/tags`),
   createTag: (fightId: string, tag: TagInput) =>
     request<Tag>(`/fights/${fightId}/tags`, { method: 'POST', body: JSON.stringify(tag) }),
-  updateTag: (fightId: string, tagId: string, patch: TagPatch & Partial<Pick<Tag, 'status'>>) =>
+  updateTag: (fightId: string, tagId: string, patch: TagUpdate) =>
     request<Tag>(`/fights/${fightId}/tags/${tagId}`, {
       method: 'PATCH',
       body: JSON.stringify(patch),

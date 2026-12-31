@@ -27,6 +27,7 @@ Outcome = Literal["landed", "missed", "blocked"]
 Target = Literal["head", "body", "legs"]
 Source = Literal["human", "cv"]
 Status = Literal["pending", "confirmed", "rejected"]
+RejectReason = Literal["feint", "no_strike", "wrong_fighter", "duplicate"]
 Winner = Literal["red", "blue", "draw", "no_contest"]
 SegmentKind = Literal["replay", "non_fight"]
 
@@ -165,6 +166,7 @@ class TagFields(StrictModel):
     confidence: float | None = Field(ge=0, le=1)
     status: Status
     created_by: NonEmpty
+    reject_reason: RejectReason | None = None
 
     @model_validator(mode="after")
     def _schema_rules(self) -> Self:
@@ -176,6 +178,8 @@ class TagFields(StrictModel):
         # The target is optional (ADR 0010): Freefly's breakdowns do not use it.
         if self.status == "confirmed" and None in (self.weapon, self.outcome):
             raise ValueError("confirmed tags need a weapon and an outcome")
+        if self.reject_reason is not None and (self.source, self.status) != ("cv", "rejected"):
+            raise ValueError("only a rejected CV suggestion can have a reject_reason")
         return self
 
 
@@ -194,6 +198,7 @@ class TagUpdate(StrictModel):
     outcome: Outcome | None = None
     target: Target | None = None
     status: Status | None = None
+    reject_reason: RejectReason | None = None
 
 
 class Tag(TagFields):
