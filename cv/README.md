@@ -411,6 +411,31 @@ blocked), and the target. Settings are in `configs/geometry.toml`. Every candida
 with the gate that rejected it, is written to
 `data/processed/<fight>/strike-candidates.json`, to see why a strike was missed.
 
+## Evaluation
+
+`evaluate` scores the suggestions against the analyst's confirmed tags.
+
+```bash
+curl -s http://localhost:8000/fights/<fight-id>/tags > data/processed/<fight>/tags.json
+uv run strikelens-cv suggest-strikes --fight "Byon 40 main event"   # no --post, see below
+uv run strikelens-cv evaluate --fight "Byon 40 main event" --round 1
+```
+
+It prints a table and writes `data/processed/<fight>/strike-evaluation.json`: precision,
+recall, and F1 overall, per fighter, and per weapon, the timing error, how many
+suggestions were confirmed or rejected (and why), and how many strikes were added by
+hand. `--suggestions` scores another file, to compare two models on one fight.
+
+A suggestion matches a tag of the same fighter at most `--tolerance-ms` (700) away, one
+to one. The rule, and how to get a fair score, are in
+[docs/evaluation.md](../docs/evaluation.md). In short:
+
+- Score only rounds that are **completely** tagged. In a half-tagged round a correct
+  suggestion with no tag yet counts as wrong. The command warns when suggestions are
+  still pending.
+- Make the suggestions without `--post`. With it, moments that already have a tag are
+  skipped, so the model would look worse than it is.
+
 ## Overlay
 
 Draws the red and blue boxes, their skeletons, and a strike timeline onto the

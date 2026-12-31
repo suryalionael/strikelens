@@ -1,4 +1,4 @@
-"""Write training windows for a set of fights: files in, files out."""
+"""Training windows and evaluation: files in, files out."""
 
 import json
 from dataclasses import dataclass
@@ -8,6 +8,8 @@ from typing import Any
 from strikelens_cv import __version__
 from strikelens_cv.paths import data_dir, fight_slug, processed_dir
 from strikelens_cv.strikes.config import WindowsConfig
+from strikelens_cv.strikes.evaluate import evaluate
+from strikelens_cv.strikes.infer import in_segment, round_at
 from strikelens_cv.strikes.windows import (
     OPPONENT_FORMAT,
     OPPONENT_POINTS,
@@ -95,3 +97,64 @@ def build_windows(name: str, fights: list[str], config: WindowsConfig) -> Window
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return WindowsResult(out_dir=out, manifest=manifest)
+
+
+EVALUATION_FILE = "strike-evaluation.json"
+DEFAULT_TOLERANCE_MS = 700
+
+
+@dataclass(frozen=True)
+class EvaluationResult:
+    path: Path
+    report: dict[str, Any]
+
+
+def evaluate_fight(
+    fight: str,
+    rounds: list[int] | None = None,
+    tolerance_ms: int = DEFAULT_TOLERANCE_MS,
+    suggestions_file: Path | None = None,
+) -> EvaluationResult:
+    """Score a fight's suggestions against its confirmed tags, for all marked rounds or
+    only `rounds`, and write strike-evaluation.json next to them. Tags outside those
+    rounds, or inside a replay or non-fight segment, are left out, as in the stats."""
+    if tolerance_ms < 0:
+        raise ValueError("the tolerance must be at least 0 ms")
+    out_dir = processed_dir(fight)
+    fight_data = _read(out_dir / "fight.json", "save the fight from the API first")
+    suggested = _read(
+        suggestions_file or out_dir / "strike-suggestions.json",
+        "run strikelens-cv suggest-strikes first",
+    )
+    tags = _read(out_dir / "tags.json", TAGS_HELP)
+    if isinstance(tags, dict):
+        tags = tags.get("tags", [])
+    marked = {int(r["number"]) for r in fight_data.get("rounds", [])}
+    if not marked:
+        raise ValueError("fight.json has no rounds; mark them in the tagger and save it again")
+    chosen = set(rounds) if rounds else marked
+    if chosen - marked:
+        missing = ", ".join(str(n) for n in sorted(chosen - marked))
+        raise ValueError(f"round {missing} is not marked in fight.json")
+
+    def counted(tag: dict[str, Any]) -> bool:
+        t = int(tag["timestamp_ms"])
+        number = round_at(fight_data["rounds"], t)
+        return number in chosen and not in_segment(fight_data.get("segments", []), t)
+
+    report = {
+        "strikelens_cv": __version__,
+        "fight": fight_slug(fight),
+        "model": suggested["model"],
+        "rounds": sorted(chosen),
+        "tolerance_ms": tolerance_ms,
+        **evaluate(
+            [t for t in suggested["tags"] if counted(t)],
+            [t for t in tags if counted(t)],
+            suggested["model"],
+            tolerance_ms,
+        ),
+    }
+    path = out_dir / EVALUATION_FILE
+    path.write_text(json.dumps(report, indent=2) + "\n")
+    return EvaluationResult(path=path, report=report)
