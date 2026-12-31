@@ -226,4 +226,41 @@ describe('TagPanel: reviewing suggestions', () => {
       }),
     )
   })
+
+  it('rejects with a reason in one key, and undo clears it', async () => {
+    renderPanel()
+    fireEvent.click(await screen.findByRole('button', { name: 'Review suggestions' }))
+    key('Tab')
+    key('f')
+    await waitFor(() =>
+      expect(api.updateTag).toHaveBeenCalledWith('fight-1', 's1', {
+        status: 'rejected',
+        reject_reason: 'feint',
+      }),
+    )
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Rejected (feint)'))
+    await waitFor(() => expect(seek).toHaveBeenLastCalledWith(19)) // moved on, like X
+
+    key('z', { ctrlKey: true })
+    await waitFor(() =>
+      expect(api.updateTag).toHaveBeenLastCalledWith(
+        'fight-1',
+        's1',
+        expect.objectContaining({ status: 'pending', outcome: null, reject_reason: null }),
+      ),
+    )
+  })
+
+  it('rejects with a reason from its button', async () => {
+    renderPanel()
+    fireEvent.click(await screen.findByRole('button', { name: 'Review suggestions' }))
+    key('Tab')
+    fireEvent.click(screen.getByRole('button', { name: 'Other fighter (O)' }))
+    await waitFor(() =>
+      expect(api.updateTag).toHaveBeenCalledWith('fight-1', 's1', {
+        status: 'rejected',
+        reject_reason: 'wrong_fighter',
+      }),
+    )
+  })
 })

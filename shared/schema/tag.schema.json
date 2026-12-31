@@ -71,6 +71,10 @@
       "description": "Review state. Human tags are created as confirmed. CV suggestions start as pending.",
       "enum": ["pending", "confirmed", "rejected"]
     },
+    "reject_reason": {
+      "description": "Why the analyst rejected a CV suggestion. Optional: null or left out when no reason was given, and for every tag that is not a rejected suggestion.",
+      "enum": ["feint", "no_strike", "wrong_fighter", "duplicate", null]
+    },
     "created_by": {
       "description": "Analyst username, or the model name and version for CV tags (e.g. \"strike-tcn@0.1.0\").",
       "type": "string",
@@ -97,6 +101,18 @@
         "properties": {
           "weapon": { "type": "string" },
           "outcome": { "type": "string" }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "reject_reason": { "type": "string" } },
+        "required": ["reject_reason"]
+      },
+      "then": {
+        "properties": {
+          "source": { "const": "cv" },
+          "status": { "const": "rejected" }
         }
       }
     }

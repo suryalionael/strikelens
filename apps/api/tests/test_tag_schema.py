@@ -8,7 +8,14 @@ from typing import Any
 import pytest
 from jsonschema import Draft202012Validator, FormatChecker
 
-from tests.tag_cases import CONFIRMED_WITHOUT_TARGET, CV_SUGGESTION, HUMAN_TAG, INVALID_TAGS
+from tests.tag_cases import (
+    CONFIRMED_WITHOUT_TARGET,
+    CV_SUGGESTION,
+    HUMAN_TAG,
+    INVALID_TAGS,
+    REJECTED_WITH_REASON,
+    REJECTED_WITHOUT_REASON,
+)
 
 SCHEMA_DIR = Path(__file__).resolve().parents[3] / "shared" / "schema"
 
@@ -32,6 +39,11 @@ def test_human_tag_is_valid() -> None:
 
 def test_confirmed_tag_without_a_target_is_valid() -> None:
     VALIDATOR.validate(CONFIRMED_WITHOUT_TARGET)
+
+
+def test_reject_reason_is_optional_on_a_rejected_suggestion() -> None:
+    VALIDATOR.validate(REJECTED_WITH_REASON)
+    VALIDATOR.validate(REJECTED_WITHOUT_REASON)
 
 
 def test_pending_cv_suggestion_is_valid() -> None:

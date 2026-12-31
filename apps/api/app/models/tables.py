@@ -57,4 +57,5 @@ class TagRow(Base):
     confidence: Mapped[float | None] = mapped_column(Float)
     status: Mapped[str] = mapped_column(String, index=True)
     created_by: Mapped[str] = mapped_column(String)
+    reject_reason: Mapped[str | None] = mapped_column(String)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime)

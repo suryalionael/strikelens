@@ -76,6 +76,7 @@ def make_engine(url: str) -> Engine:
 # changes existing ones, so a database from an older version gets them here.
 ADDED_COLUMNS: tuple[tuple[str, str, str], ...] = (
     ("fights", "segments", "JSON NOT NULL DEFAULT '[]'"),
+    ("tags", "reject_reason", "VARCHAR"),
 )
 
 

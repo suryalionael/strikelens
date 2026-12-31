@@ -176,3 +176,31 @@ def test_deleting_a_fight_deletes_its_tags(client: TestClient, fight_id: str) ->
     # Re-using the tag id works only if the old row is gone.
     response = client.post(tags_url(new_fight), json={**HUMAN, "id": tag["id"]})
     assert response.status_code == 201
+
+
+def test_reject_with_a_reason_then_undo(client: TestClient, fight_id: str) -> None:
+    tag = client.post(tags_url(fight_id), json=SUGGESTION).json()
+    assert tag["reject_reason"] is None
+    url = f"{tags_url(fight_id)}/{tag['id']}"
+
+    # A reason belongs to a rejection.
+    assert client.patch(url, json={"reject_reason": "feint"}).status_code == 422
+
+    rejected = client.patch(url, json={"status": "rejected", "reject_reason": "feint"}).json()
+    assert (rejected["status"], rejected["reject_reason"]) == ("rejected", "feint")
+
+    # Going back to pending drops the reason, even when the client does not say so.
+    pending = client.patch(url, json={"status": "pending"}).json()
+    assert (pending["status"], pending["reject_reason"]) == ("pending", None)
+
+
+def test_undoing_a_confirmation_clears_what_the_analyst_set(
+    client: TestClient, fight_id: str
+) -> None:
+    tag = client.post(tags_url(fight_id), json={**SUGGESTION, "weapon": None}).json()
+    url = f"{tags_url(fight_id)}/{tag['id']}"
+    client.patch(url, json={"status": "confirmed", "weapon": "jab", "outcome": "landed"})
+    undone = client.patch(
+        url, json={"status": "pending", "weapon": None, "outcome": None, "target": None}
+    ).json()
+    assert undone == tag

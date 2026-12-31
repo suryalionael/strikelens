@@ -99,7 +99,11 @@ def update_tag(
     """Change some fields, for example confirm a suggestion. The result must still be valid."""
     row = _get_tag(session, fight_id, tag_id)
     current = Tag.model_validate(row).model_dump()
-    merged = validate_or_422(Tag, current | body.model_dump(exclude_unset=True))
+    changes = body.model_dump(exclude_unset=True)
+    if changes.get("status", "rejected") != "rejected":
+        # The old reason goes with the old rejection.
+        changes.setdefault("reject_reason", None)
+    merged = validate_or_422(Tag, current | changes)
     for field, value in merged.model_dump().items():
         setattr(row, field, value)
     session.commit()

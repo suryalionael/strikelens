@@ -1,11 +1,23 @@
-import type { Corner, Outcome, Tag, Target, Weapon } from '../api/types'
+import type { Corner, Outcome, RejectReason, Tag, Target, Weapon } from '../api/types'
 import { isFormControl } from '../player/keys'
 import type { HotkeyAction } from './hotkeys'
 
 /** How far before a suggestion the video starts, so the strike is seen coming. */
 export const LEAD_MS = 1000
 
-export type ReviewKey = 'next' | 'previous' | 'confirm' | 'reject'
+/**
+ * Why a suggestion is wrong (#74). Each key rejects at once, in place of X. The keys
+ * are ones no tagging or player key uses.
+ */
+export const REJECT_REASONS: readonly { reason: RejectReason; key: string; label: string }[] = [
+  { reason: 'feint', key: 'f', label: 'Feint' },
+  { reason: 'no_strike', key: 's', label: 'No strike' },
+  { reason: 'wrong_fighter', key: 'o', label: 'Other fighter' },
+  { reason: 'duplicate', key: 'd', label: 'Duplicate' },
+]
+
+/** A reason is a review key of its own: it rejects the suggestion for that reason. */
+export type ReviewKey = 'next' | 'previous' | 'confirm' | 'reject' | RejectReason
 
 /** What the analyst has set on the current suggestion before confirming it. */
 export interface ReviewEdits {
@@ -24,15 +36,16 @@ interface KeyInput {
   target: EventTarget | null
 }
 
-/** Map a key to a review action, or null. Tab, Shift+Tab, Enter, and X (docs/tag-schema.md). */
+/** Map a key to a review action, or null. The keys are listed in docs/tag-schema.md. */
 export function reviewKeyAction(event: KeyInput): ReviewKey | null {
   if (event.ctrlKey || event.metaKey || event.altKey) return null
   if (isFormControl(event.target)) return null
   if (event.key === 'Tab') return event.shiftKey ? 'previous' : 'next'
   if (event.shiftKey) return null
   if (event.key === 'Enter') return 'confirm'
-  if (event.key.toLowerCase() === 'x') return 'reject'
-  return null
+  const key = event.key.toLowerCase()
+  if (key === 'x') return 'reject'
+  return REJECT_REASONS.find((r) => r.key === key)?.reason ?? null
 }
 
 const isSuggestion = (tag: Tag) => tag.source === 'cv'

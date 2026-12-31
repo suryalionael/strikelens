@@ -351,9 +351,11 @@ uv run strikelens-cv windows --fight "Byon 40 main event" --fight "Byon 41 co-ma
 It writes `data/labels/windows/<name>/` (gitignored):
 
 - `windows.jsonl`: one window per line: `fight`, `split`, `kind` (`strike`,
-  `rejected`, `background`), `label` (the weapon, or `none`), `fighter`, `tag_id`,
-  `center_ms`, and `samples`: 16 lists of 33 `[x, y, z, visibility]` keypoints
+  `rejected`, `background`), `label` (the weapon, the reject reason such as
+  `feint`, or `none`), `fighter`, `tag_id`, `center_ms`, and `samples`: 16 lists of 33 `[x, y, z, visibility]` keypoints
   relative to the fighter's box (centre 0, height 1), or null when missing.
+  Suggestions rejected as `duplicate` are left out: each is a real strike with its own
+  window.
 - `manifest.json`: the keypoint format and landmark names, the settings, which
   split each fight is in, and the counts per split and label.
 

@@ -22,6 +22,7 @@ Human tags and CV suggestions use the same schema. A suggestion is a tag with
 | `source` | enum | `human`, `cv` | Who created it |
 | `confidence` | number or null | 0.0-1.0 | Required for `cv`, must be null for `human` |
 | `status` | enum | `pending`, `confirmed`, `rejected` | Only `confirmed` counts in stats |
+| `reject_reason` | enum or null | see below | Optional. Only on a rejected CV suggestion |
 | `created_by` | string | | Analyst username, or model name and version |
 | `created_at` | datetime | ISO 8601 UTC | |
 
@@ -78,6 +79,22 @@ is the first open question for Freefly.
 
 For a missed strike, the target is where it was aimed.
 
+### Reject reasons
+
+Why the analyst rejected a CV suggestion. Optional: a plain reject has no reason. The
+reasons become labels in the training windows, so the model can learn what a feint
+looks like. They do not change any stat: rejected suggestions never count.
+
+| Reason | Meaning | In training windows |
+|---|---|---|
+| `feint` | The fighter faked a strike | Label `feint` |
+| `no_strike` | Footwork, a clinch, a set-up, or nothing | Label `no_strike` |
+| `wrong_fighter` | A strike, but by the other fighter | Label `wrong_fighter` |
+| `duplicate` | A strike that already has a tag | Left out: it is a real strike |
+
+Whether a feint counts as an attempt is still open question 15 in
+[stat-definitions.md](stat-definitions.md#open-questions-for-freefly).
+
 ## Default hotkeys
 
 One key per choice, no modifiers, so the analyst can keep one hand on the keyboard.
@@ -108,6 +125,10 @@ One key per choice, no modifiers, so the analyst can keep one hand on the keyboa
 | **Suggestions** (with Review suggestions on) | |
 | Confirm suggestion | `Enter` |
 | Reject suggestion | `X` |
+| Reject: feint | `F` |
+| Reject: no strike | `S` |
+| Reject: other fighter's strike | `O` |
+| Reject: duplicate | `D` |
 | Next suggestion | `Tab` |
 | Previous suggestion | `Shift+Tab` |
 | **Playback** | |

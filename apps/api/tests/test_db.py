@@ -85,3 +85,37 @@ def test_upgrade_adds_segments_to_an_old_database(tmp_path: Path) -> None:
 def test_upgrade_skips_a_new_database(tmp_path: Path) -> None:
     engine = db.make_engine(f"sqlite:///{tmp_path / 'new.db'}")
     assert db.upgrade_schema(engine) == []
+
+
+def test_upgrade_adds_reject_reason_and_keeps_tags(tmp_path: Path) -> None:
+    url = f"sqlite:///{tmp_path / 'old.db'}"
+    engine = db.make_engine(url)
+    db.Base.metadata.create_all(engine)
+    fight, tag = "9b2e7c101d3f4b6a8c9d0e1f2a3b4c5d", "3f1c2b8e8a4d4a7e9a510c1d2e3f4a5b"
+    red, blue = "1b9d6bcdbbfd4b2d9b5dab8dfbbd4bed", "6ec0bd7f11c043da975e2a8ad9ebae0b"
+    with engine.begin() as connection:
+        # The tags table as it was before reject reasons (#74).
+        connection.execute(text("ALTER TABLE tags DROP COLUMN reject_reason"))
+        for id_, name in ((red, "Red"), (blue, "Blue")):
+            connection.execute(text(f"INSERT INTO fighters (id, name) VALUES ('{id_}', '{name}')"))
+        connection.execute(
+            text(
+                "INSERT INTO fights (id, event, date, red_fighter_id, blue_fighter_id,"
+                " scheduled_rounds, rounds, segments)"
+                f" VALUES ('{fight}', 'Old', '2026-11-01', '{red}', '{blue}', 3, '[]', '[]')"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO tags (id, fight_id, round, timestamp_ms, fighter, source, confidence,"
+                f" status, created_by, created_at) VALUES ('{tag}', '{fight}', 1, 500, 'red', 'cv',"
+                " 0.9, 'rejected', 'm@1', '2026-11-01 10:00:00.000000')"
+            )
+        )
+    assert db.upgrade_schema(engine) == ["tags.reject_reason"]
+    assert db.upgrade_schema(engine) == []
+    engine.dispose()
+
+    with TestClient(create_app(url)) as client:
+        tags = client.get("/fights/9b2e7c10-1d3f-4b6a-8c9d-0e1f2a3b4c5d/tags").json()
+    assert [(t["status"], t["reject_reason"]) for t in tags] == [("rejected", None)]

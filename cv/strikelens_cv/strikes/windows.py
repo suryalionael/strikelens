@@ -28,7 +28,9 @@ class Window(TypedDict):
     fight: str
     split: Split
     kind: Kind
-    label: str  # the weapon for a strike, "none" otherwise
+    # The weapon for a strike, the reject reason for a rejected suggestion that has
+    # one, "none" otherwise.
+    label: str
     fighter: Corner
     tag_id: str | None
     center_ms: int
@@ -128,7 +130,11 @@ def fight_windows(
             if add("strike", tag["weapon"], corner, tag["timestamp_ms"], str(tag["id"])):
                 positives[corner] += 1
         elif tag["status"] == "rejected":
-            add("rejected", "none", corner, tag["timestamp_ms"], str(tag["id"]))
+            reason = tag.get("reject_reason")
+            # A duplicate is a real strike that already has its own window, so it must
+            # not become an example of "no strike".
+            if reason != "duplicate":
+                add("rejected", reason or "none", corner, tag["timestamp_ms"], str(tag["id"]))
 
     for corner in ("red", "blue"):
         tag_times = sorted(t["timestamp_ms"] for t in tags if t["fighter"] == corner)

@@ -48,7 +48,9 @@ def test_tags_follow_the_schema_and_skip_segments_and_outside_rounds() -> None:
     }
     now = datetime(2026, 11, 7, tzinfo=UTC)
     [tag] = suggestions(FIGHT, peaks, "motion-baseline@1", now)
-    assert set(tag) == set(SCHEMA["required"]) == set(SCHEMA["properties"])
+    # A new suggestion has every required field. reject_reason only comes with a rejection.
+    assert set(tag) == set(SCHEMA["required"])
+    assert set(SCHEMA["properties"]) - set(tag) == {"reject_reason"}
     for field in ("fighter", "outcome", "target", "source", "status"):
         assert tag[field] in SCHEMA["properties"][field]["enum"]
     assert tag["source"] == "cv" and tag["status"] == "pending" and tag["confidence"] == 0.93

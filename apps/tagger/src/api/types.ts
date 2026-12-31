@@ -6,6 +6,7 @@ export type Outcome = 'landed' | 'missed' | 'blocked'
 export type Target = 'head' | 'body' | 'legs'
 export type TagSource = 'human' | 'cv'
 export type TagStatus = 'pending' | 'confirmed' | 'rejected'
+export type RejectReason = 'feint' | 'no_strike' | 'wrong_fighter' | 'duplicate'
 
 export interface Fighter {
   id: string
@@ -64,6 +65,8 @@ export interface Tag {
   source: TagSource
   confidence: number | null
   status: TagStatus
+  /** Why a CV suggestion was rejected. Null or left out on every other tag. */
+  reject_reason?: RejectReason | null
   created_by: string
   created_at: string
 }
