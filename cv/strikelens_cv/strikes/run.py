@@ -8,7 +8,16 @@ from typing import Any
 from strikelens_cv import __version__
 from strikelens_cv.paths import data_dir, fight_slug, processed_dir
 from strikelens_cv.strikes.config import WindowsConfig
-from strikelens_cv.strikes.windows import Corner, Window, fight_windows, split_for, summary
+from strikelens_cv.strikes.windows import (
+    OPPONENT_FORMAT,
+    OPPONENT_POINTS,
+    WINDOW_VERSION,
+    Corner,
+    Window,
+    fight_windows,
+    split_for,
+    summary,
+)
 
 TAGS_HELP = (
     "save the fight's tags from the API first: curl -s "
@@ -37,7 +46,7 @@ def build_windows(name: str, fights: list[str], config: WindowsConfig) -> Window
     data/labels/windows/<name>/ (gitignored). All fights must share a keypoint format."""
     if not fights:
         raise ValueError("give at least one fight")
-    windows: list[Window] = []
+    loaded: list[tuple[str, dict[Corner, list[dict[str, Any]]], list[dict[str, Any]]]] = []
     formats: set[str] = set()
     landmarks: list[str] = []
     splits: dict[str, str] = {}
@@ -52,11 +61,17 @@ def build_windows(name: str, fights: list[str], config: WindowsConfig) -> Window
         tags = _read(out_dir / "tags.json", TAGS_HELP)
         if isinstance(tags, dict):
             tags = tags.get("tags", [])
-        split = split_for(fight_slug(fight), config.validation_share)
-        splits[fight_slug(fight)] = split
-        windows += fight_windows(fight_slug(fight), split, frames, tags, config)
+        loaded.append((fight_slug(fight), frames, tags))
     if len(formats) > 1:
         raise ValueError(f"fights use different keypoint formats: {', '.join(sorted(formats))}")
+    if formats != {OPPONENT_FORMAT}:
+        raise ValueError(f"windows need {OPPONENT_FORMAT} keypoints, not {formats.pop()}")
+
+    windows: list[Window] = []
+    for slug, frames, tags in loaded:
+        split = split_for(slug, config.validation_share)
+        splits[slug] = split
+        windows += fight_windows(slug, split, frames, tags, config)
 
     out = windows_dir(name)
     out.mkdir(parents=True, exist_ok=True)
@@ -65,10 +80,15 @@ def build_windows(name: str, fights: list[str], config: WindowsConfig) -> Window
             handle.write(json.dumps(window) + "\n")
     manifest = {
         "strikelens_cv": __version__,
+        "window_version": WINDOW_VERSION,
         "format": formats.pop(),
         "landmarks": landmarks,
         "sample_fields": ["x", "y", "z", "visibility"],
         "normalised": "x, y, z relative to the fighter box: centre 0, box height 1",
+        "opponent_landmarks": [landmarks[i] for i in OPPONENT_POINTS],
+        "opponent": "box [centre x, centre y, width, height], keypoints, and reach, all in "
+        "the striker's coordinates; reach is the shortest distance from the striker's elbows, "
+        "wrists, knees, and ankles to the opponent's head or torso",
         "config": config.as_dict(),
         "fights": splits,
         "counts": summary(windows),

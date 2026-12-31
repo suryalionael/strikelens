@@ -19,6 +19,8 @@ from strikelens_cv.strikes import (
     summary,
 )
 from strikelens_cv.strikes.config import DEFAULT_WINDOWS_CONFIG
+from strikelens_cv.strikes.models import MotionBaseline
+from strikelens_cv.strikes.windows import cut_opponent, reach, relative_opponent
 
 CONFIG = WindowsConfig()
 BOX = [100.0, 100.0, 200.0, 300.0]  # centre (150, 200), height 200
@@ -167,6 +169,8 @@ def test_build_windows_writes_lines_and_a_manifest(data_dir: Path) -> None:
     manifest = json.loads((result.out_dir / "manifest.json").read_text())
     assert manifest["format"] == "mediapipe_pose_33"
     assert len(manifest["landmarks"]) == 33
+    assert manifest["window_version"] == 2
+    assert manifest["opponent_landmarks"] == ["p0", "p7", "p8", "p11", "p12", "p24", "p23"]
     assert set(manifest["fights"]) == {"one", "two"}
     # A fight's windows are all in its split.
     for line in lines:
@@ -206,3 +210,81 @@ def test_config() -> None:
     ):
         with pytest.raises(ValueError):
             WindowsConfig(**bad)  # type: ignore[arg-type]
+
+
+def person(center_x: float, wrist_x: float | None = None, seen: float = 0.9) -> dict[str, Any]:
+    """A 200 px tall fighter: head 80 px above the box centre, torso 40 x 80 px around it.
+    Every other joint is at the feet, except the left wrist when `wrist_x` is given."""
+    points = [[center_x, 290.0, 0.0, seen] for _ in range(33)]
+    for i in (0, 7, 8):
+        points[i] = [center_x, 120.0, 0.0, seen]
+    for i, (dx, y) in {11: (20, 160), 12: (-20, 160), 23: (20, 240), 24: (-20, 240)}.items():
+        points[i] = [center_x + dx, float(y), 0.0, seen]
+    if wrist_x is not None:
+        points[15] = [wrist_x, 200.0, 0.0, seen]
+    box = [center_x - 50, 100.0, center_x + 50, 300.0]
+    return {"timestamp_ms": 5000, "box": box, "keypoints": points}
+
+
+def test_opponent_is_in_the_strikers_coordinates() -> None:
+    opponent = relative_opponent(person(200), {**person(400), "box": [360, 50, 440, 350]})
+    assert opponent["box"] == [1.0, 0.0, 0.4, 1.5]
+    keypoints = opponent["keypoints"]
+    assert keypoints is not None and len(keypoints) == 7
+    assert keypoints[0] == [1.0, -0.4, 0.0, 0.9]  # the nose: 200 px right, 80 px up
+
+
+def test_reach_shrinks_to_zero_as_the_glove_arrives() -> None:
+    # The torso's near edge is at 380 px; the striker's box is 200 px tall.
+    def at(wrist_x: float) -> float | None:
+        return relative_opponent(person(200, wrist_x), person(400))["reach"]
+
+    assert at(280) == pytest.approx(0.5)
+    assert at(360) == pytest.approx(0.1)
+    assert at(400) == 0.0
+
+
+def test_reach_skips_joints_that_are_hard_to_see() -> None:
+    striker, unseen = person(200, 400)["keypoints"], person(400, seen=0.2)["keypoints"]
+    assert reach(striker, unseen) is None
+    striker[15][3] = 0.1  # the glove on the torso is a guess: the feet are measured instead
+    assert (reach(striker, person(400)["keypoints"]) or 0) > 100
+
+
+def test_opponent_without_a_pose_or_a_box() -> None:
+    no_pose = relative_opponent(person(200), {**person(400), "keypoints": None})
+    assert no_pose["box"] == [1.0, 0.0, 0.5, 1.0]
+    assert no_pose["keypoints"] is None and no_pose["reach"] is None
+    no_box = {5000: {"timestamp_ms": 5000, "box": None, "keypoints": None}}
+    assert set(map(str, cut_opponent([person(200)], no_box, 5000, CONFIG))) == {"None"}
+
+
+def test_opponent_only_from_the_same_frame() -> None:
+    own = [{**person(200), "timestamp_ms": t} for t in range(4000, 6000, 100)]
+    late = {t + 50: {**person(400), "timestamp_ms": t + 50} for t in range(4000, 6000, 100)}
+    assert cut_opponent(own, late, 5000, CONFIG) == [None] * 16
+
+
+def test_a_missing_opponent_gives_nulls_and_keeps_the_window() -> None:
+    [window, *_] = fight_windows("f", "train", {"red": frames()}, [tag("a", 5000)], CONFIG)
+    assert window["opponent"] == [None] * 16
+    assert all(s is not None for s in window["samples"])
+
+    both = {"red": frames(), "blue": frames(gaps=range(4400, 4700, 100))}
+    [window, *_] = fight_windows("f", "train", both, [tag("a", 5000)], CONFIG)
+    first, last = window["opponent"][0], window["opponent"][-1]
+    assert first is not None and first["keypoints"] is None  # box seen, no pose
+    assert last is not None and last["keypoints"] is not None
+
+
+def test_the_motion_baseline_reads_the_new_windows() -> None:
+    both = {"red": frames(), "blue": frames()}
+    windows = fight_windows("f", "train", both, [tag("a", 5000)], CONFIG)
+    predictions = MotionBaseline().predict([w["samples"] for w in windows], 1000 / 15)
+    assert len(predictions) == len(windows)
+
+
+def test_other_keypoint_formats_are_refused(data_dir: Path) -> None:
+    write_fight(data_dir, "one", fmt="rtmpose_17", tags=[tag("a", 5000)])
+    with pytest.raises(ValueError, match="need mediapipe_pose_33"):
+        build_windows("v1", ["one"], CONFIG)
