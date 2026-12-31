@@ -102,6 +102,18 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Strike suggestions: `strikelens-cv suggest-strikes` turns peaks in a model's score
   into pending CV tags, and `--post` adds them to the API for review. The model for
   now is an uncalibrated motion baseline with no weapon guess (ADR 0009) (#25).
+- Reasons for rejected suggestions: `F` feint, `S` no strike, `O` other fighter, and
+  `D` duplicate reject with one key, and `X` still rejects without a reason. The
+  reason is saved as the optional `reject_reason`, and training windows use it as
+  the label (#74).
+- Opponent in training windows: each sample also holds the opponent's box, 7
+  keypoints, and `reach`, all from the same video frame, or null when the opponent
+  is not visible. The window format is now version 2 (ADR 0008) (#75).
+- Suggestion scoring: `strikelens-cv evaluate` compares strike suggestions with
+  confirmed tags and reports precision, recall, F1, and timing error. The method
+  and its limits are in `docs/evaluation.md` (#28).
+- Analyst guide with screenshots and a printable hotkey sheet in
+  `docs/user-guide.md`. The Indonesian version is still to do (#30).
 
 ### Changed
 
@@ -141,6 +153,8 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A track ID that ByteTrack passed from one person to another put a corner's box on
   the wrong person. Tracks are now cut where the kit, the dark share, or the box
   position jumps (#64).
+- Undoing a confirmed suggestion left the weapon and outcome on it. Undo now clears
+  the fields that were blank before (#74).
 
 ## [0.0.1] - 2026-11-03
 
