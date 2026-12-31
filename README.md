@@ -8,11 +8,15 @@ probably happened. Every fight turns into stats automatically.
 
 v1 targets Byon Combat kickboxing footage (an Indonesian promotion).
 
-> **Status: foundation stage.** The repo, docs, CI, and skeleton apps exist. No
-> product features are built yet. See the [roadmap](docs/roadmap.md).
+> **Status: working locally, not released yet.** Tagging, stats, suggestion review, and
+> export work from end to end, and the CV pipeline runs from video to suggestions. The
+> suggestions come from simple rules, not a trained model, and are still often wrong. No
+> full fight has been compared with published numbers yet. See the
+> [roadmap](docs/roadmap.md).
 
-<!-- Screenshot: replace with a capture of the tagger once issue #9 lands. -->
-<!-- ![StrikeLens tagger](docs/img/tagger.png) -->
+![StrikeLens with a made-up demo fight open](docs/img/tagger.png)
+
+New here? Read the [user guide](docs/user-guide.md).
 
 ## What it does (v1)
 
@@ -44,6 +48,8 @@ Every confirmed tag becomes training data, so the suggestions should improve ove
 | Landed vs missed, accuracy | Analyst tags | CV suggestion |
 | Target (head, body, legs) | Analyst tags | CV suggestion |
 | Defensive responses | Analyst tags | Research stretch |
+
+This table is the plan for v1. Until a model is trained, the analyst sets the weapon too.
 
 Formulas and open questions are in [docs/stat-definitions.md](docs/stat-definitions.md).
 
@@ -104,10 +110,10 @@ cd strikelens
 # Tagger: http://localhost:5173
 cd apps/tagger && npm install && npm run dev
 
-# API: http://localhost:8000/health
+# In a second terminal. API: http://localhost:8000/health
 cd apps/api && uv sync && uv run uvicorn app.main:app --reload
 
-# CV package
+# In a third terminal, only for suggestions. CV package:
 cd cv && uv sync && uv run strikelens-cv --version
 ```
 
