@@ -14,10 +14,12 @@ from strikelens_cv.rounds.config import DEFAULT_ROUNDS_CONFIG
 from strikelens_cv.segments.config import DEFAULT_SEGMENT_CONFIG
 from strikelens_cv.segments.core import in_round
 from strikelens_cv.strikes.config import DEFAULT_WINDOWS_CONFIG
+from strikelens_cv.strikes.run import DEFAULT_TOLERANCE_MS
 from strikelens_cv.strikes.suggest import DEFAULT_INFER_CONFIG
 from strikelens_cv.track.config import DEFAULT_TRACK_CONFIG
 
 if TYPE_CHECKING:
+    from strikelens_cv.strikes.evaluate import Score
     from strikelens_cv.track import TrackResult
 
 
@@ -151,6 +153,27 @@ def build_parser() -> argparse.ArgumentParser:
         "--replace",
         action="store_true",
         help="with --post, first delete this model's suggestions nobody has reviewed yet",
+    )
+
+    evaluate = commands.add_parser(
+        "evaluate",
+        help="score strike suggestions against the confirmed tags",
+        description="Match strike-suggestions.json to the confirmed tags in tags.json and "
+        "report precision, recall, and timing error, overall and per weapon. Writes "
+        "strike-evaluation.json to data/processed/<fight>/.",
+    )
+    evaluate.add_argument("--fight", required=True, help="fight name used at ingest")
+    evaluate.add_argument(
+        "--round", type=int, action="append", help="only this round (repeat); default: all marked"
+    )
+    evaluate.add_argument(
+        "--tolerance-ms",
+        type=int,
+        default=DEFAULT_TOLERANCE_MS,
+        help="how far apart a suggestion and its tag can be (default: %(default)s)",
+    )
+    evaluate.add_argument(
+        "--suggestions", type=Path, help="another suggestions file, to compare models"
     )
 
     pose.add_argument("--fight", required=True, help="fight name used at ingest")
@@ -402,6 +425,59 @@ def run_suggest_strikes(args: argparse.Namespace) -> int:
     return 0
 
 
+def _score_line(name: str, score: "Score") -> str:
+    return (
+        f"{name:<10}{score['suggested']:>10}{score['tagged']:>8}{score['matched']:>9}"
+        f"{_percent(score['precision']):>11}{_percent(score['recall']):>8}"
+        f"{_percent(score['f1']):>6}"
+    )
+
+
+def run_evaluate(args: argparse.Namespace) -> int:
+    from strikelens_cv.strikes import evaluate_fight
+
+    try:
+        result = evaluate_fight(args.fight, args.round, args.tolerance_ms, args.suggestions)
+    except (FileNotFoundError, KeyError, ValueError) as error:
+        print(f"strikelens-cv evaluate: {error}", file=sys.stderr)
+        return 1
+    report = result.report
+    rounds = ", ".join(str(n) for n in report["rounds"])
+    print(f"{report['model']}, round {rounds}, within {report['tolerance_ms']} ms\n")
+    print(
+        f"{'':<10}{'suggested':>10}{'tagged':>8}{'matched':>9}"
+        f"{'precision':>11}{'recall':>8}{'F1':>6}"
+    )
+    print(_score_line("all", report["overall"]))
+    for corner, score in report["by_fighter"].items():
+        print(_score_line(corner, score))
+    if report["names_weapons"]:
+        print("\nRight weapon too:")
+        for weapon, score in report["by_weapon"].items():
+            print(_score_line(weapon, score))
+    else:
+        print("\nThis model names no weapon. Tags with a suggestion beside them:")
+        for weapon, score in report["by_weapon"].items():
+            print(f"{weapon:<10}{score['found']} of {score['tagged']}")
+    timing, review = report["timing"], report["review"]
+    if timing["pairs"]:
+        print(
+            f"\nTiming error over {timing['pairs']} pairs: median {timing['median_abs_ms']:g} ms, "
+            f"90% within {timing['p90_abs_ms']} ms."
+        )
+    print(
+        f"\nReview of this model: {review['confirmed']} confirmed, {review['rejected']} rejected, "
+        f"{review['pending']} pending. Strikes added by hand: {review['added_by_hand']}."
+    )
+    if review["pending_any_model"]:
+        print(
+            f"Not a fair score yet: {review['pending_any_model']} suggestions are still pending in "
+            "these rounds, so real strikes may have no tag. Precision may look too low."
+        )
+    print(f"Written to {result.path}")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -423,6 +499,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return run_windows(args)
     if args.command == "suggest-strikes":
         return run_suggest_strikes(args)
+    if args.command == "evaluate":
+        return run_evaluate(args)
     if args.command == "overlay":
         return run_overlay(args)
     parser.print_help()

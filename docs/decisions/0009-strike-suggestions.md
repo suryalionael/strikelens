@@ -41,4 +41,5 @@ with #28.
 - Precision and recall of the baseline are unknown. It reacts to any fast movement,
   such as footwork or a clinch, and may miss slow strikes. Do not quote its numbers.
 - #24 must beat it on per-weapon precision and recall, and #28 measures the result.
+  How: [evaluation.md](../evaluation.md).
 - The threshold and gap should be set from tagged fights once they exist.
